@@ -1,0 +1,361 @@
+.login-page {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 72px 16px 32px;
+  background: var(--white);
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 32px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  color: var(--black);
+}
+
+.login-brand-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--green);
+  color: var(--white);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 32px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+
+.login-card h1 {
+  margin: 0 0 6px;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.login-subtitle {
+  margin: 0 0 24px;
+  color: var(--text-muted);
+  font-size: 15px;
+}
+
+.login-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+
+.login-field label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.login-field input,
+.login-field select {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--white);
+  color: var(--text);
+}
+
+.login-field input:focus,
+.login-field select:focus {
+  outline: none;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+}
+
+.login-button {
+  width: 100%;
+  height: 42px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--green);
+  color: var(--white);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.login-button:hover:not(:disabled) {
+  background: var(--green-hover);
+}
+
+.login-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Household ID input with its Continue button on the same row */
+.login-inline {
+  display: flex;
+  gap: 8px;
+}
+
+.login-button-inline {
+  width: auto;
+  padding: 0 18px;
+  flex-shrink: 0;
+}
+
+/* Hidden sub-bar that slides open after the household is found */
+.login-subbar {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.25s ease, opacity 0.25s ease;
+}
+
+.login-subbar.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.login-subbar-inner {
+  overflow: hidden;
+}
+
+.login-subbar.is-open .login-subbar-inner {
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.login-household-found {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--green-tint);
+  color: var(--green-hover);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.login-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--green);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-subbar {
+    transition: none;
+  }
+}
+
+.login-error {
+  margin: 0 0 20px;
+  padding: 10px 12px;
+  border: 1px solid #fecaca;
+  border-radius: var(--radius);
+  background: #fef2f2;
+  color: var(--danger);
+  font-size: 14px;
+}
+
+.login-footer {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.login-footer p + p {
+  margin-top: 8px;
+}
+
+/* Text button styled as a blue link */
+.link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--blue);
+  font-weight: 600;
+  cursor: pointer;
+}
+.link-button:hover {
+  color: var(--blue-hover);
+  text-decoration: underline;
+}
+
+/* ---------- Sign-up pop-up ---------- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 64px 16px 16px;
+  overflow-y: auto;
+  background: rgba(10, 10, 10, 0.45);
+  animation: fade-in 0.15s ease;
+}
+
+.modal {
+  width: 100%;
+  max-width: 440px;
+  padding: 24px 28px 28px;
+  background: var(--white);
+  border-radius: 10px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+  animation: pop-in 0.18s ease;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.modal-header h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.modal-close,
+.modal-back {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-muted);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.modal-back {
+  font-size: 18px;
+}
+.modal-close:hover,
+.modal-back:hover {
+  background: var(--bg-subtle);
+  color: var(--black);
+}
+
+.signup-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.signup-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: 100%;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--white);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.signup-option:hover {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px var(--green-tint);
+}
+
+.signup-option strong {
+  display: block;
+  margin-bottom: 2px;
+}
+
+.signup-option-text {
+  display: block;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.signup-option-icon {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+}
+.signup-option-icon.is-green {
+  background: var(--green-tint);
+  color: var(--green);
+}
+.signup-option-icon.is-blue {
+  background: #eff6ff;
+  color: var(--blue);
+}
+
+.signup-admin-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 20px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: #eff6ff;
+  color: var(--black);
+  font-size: 14px;
+}
+
+.signup-created {
+  text-align: center;
+}
+
+.signup-household-id {
+  margin: 16px auto;
+  padding: 14px 24px;
+  width: fit-content;
+  min-width: 120px;
+  border: 2px dashed var(--green);
+  border-radius: 8px;
+  background: var(--green-tint);
+  color: var(--green-hover);
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.signup-created-note {
+  margin-bottom: 20px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-backdrop,
+  .modal {
+    animation: none;
+  }
+}

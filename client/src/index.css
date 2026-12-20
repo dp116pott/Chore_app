@@ -1,0 +1,98 @@
+/* Project theme: white primary, black text, green + blue accents */
+:root {
+  --white: #ffffff;
+  --black: #0a0a0a;
+  --green: #16a34a;
+  --green-hover: #15803d;
+  --green-tint: #f0fdf4;
+  --blue: #2563eb;
+  --blue-hover: #1d4ed8;
+
+  --bg: var(--white);
+  --bg-subtle: #f7f7f8;
+  --text: var(--black);
+  --text-muted: #5b5b66;
+  --border: #e4e4e7;
+  --border-strong: #c9c9d1;
+  --danger: #dc2626;
+
+  --radius: 6px;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.06);
+  --sans: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  font: 16px/1.5 var(--sans);
+  color: var(--text);
+  background: var(--bg);
+  color-scheme: light;
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100svh;
+}
+
+h1,
+h2 {
+  color: var(--black);
+  line-height: 1.2;
+}
+
+a {
+  color: var(--blue);
+  text-decoration: none;
+}
+a:hover {
+  color: var(--blue-hover);
+  text-decoration: underline;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+/* Dashboard layout (the login page has its own wrapper) */
+#root > main {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 32px 16px;
+}
+
+#root > main button {
+  padding: 4px 12px;
+  border: 1px solid var(--green);
+  border-radius: var(--radius);
+  background: var(--green);
+  color: var(--white);
+  cursor: pointer;
+}
+#root > main button:hover {
+  background: var(--green-hover);
+}
+
+/* Small pill marking a household admin */
+.admin-badge {
+  display: inline-block;
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--blue);
+  color: var(--white);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  vertical-align: middle;
+}
+
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
