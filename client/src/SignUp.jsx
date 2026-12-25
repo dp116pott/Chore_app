@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { LIMITS, signUpProblem } from "./limits.js";
 
-// Sign-up pop-up. Steps: "choose" → "household" or "individual" → "created" (household only)
+// Sign-up pop-up. Steps: "choose" → "household" → "created", or "individual" → "requested"
+// (joining a household needs its admin's approval, so that ends with a "request sent" screen)
 export default function SignUp({ onClose, onSignedUp }) {
   const [step, setStep] = useState("choose");
   const [form, setForm] = useState({
@@ -34,12 +36,17 @@ export default function SignUp({ onClose, onSignedUp }) {
   async function submit(e) {
     e.preventDefault();
     setError("");
-    if (form.password !== form.confirm) {
-      setError("Passwords don't match.");
+    const isHousehold = step === "household";
+    if (isHousehold && !form.householdName.trim()) {
+      setError("Enter a household name.");
+      return;
+    }
+    const problem = signUpProblem(form);
+    if (problem) {
+      setError(problem);
       return;
     }
 
-    const isHousehold = step === "household";
     const body = {
       name: form.name,
       username: form.username,
@@ -59,13 +66,10 @@ export default function SignUp({ onClose, onSignedUp }) {
       const data = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(data.error ?? "Couldn't reach the server. Is the API running?");
 
-      if (isHousehold) {
-        // Show the new household ID before going in, so they can share it
-        setNewUser(data);
-        setStep("created");
-      } else {
-        onSignedUp(data);
-      }
+      // Household: show the new ID before going in, so they can share it.
+      // Individual: the admin has to approve the request before they can log in.
+      setNewUser(data);
+      setStep(isHousehold ? "created" : "requested");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -78,6 +82,7 @@ export default function SignUp({ onClose, onSignedUp }) {
     household: "Create a household",
     individual: "Join a household",
     created: "Household created",
+    requested: "Request sent",
   };
 
   return (
@@ -149,6 +154,7 @@ export default function SignUp({ onClose, onSignedUp }) {
                 <input
                   id="su-household-name"
                   placeholder="e.g. Maple Street House"
+                  maxLength={LIMITS.householdName.max}
                   value={form.householdName}
                   onChange={(e) => update("householdName", e.target.value)}
                   autoFocus
@@ -163,6 +169,7 @@ export default function SignUp({ onClose, onSignedUp }) {
                   inputMode="numeric"
                   autoComplete="off"
                   placeholder="Ask a housemate for this"
+                  maxLength={LIMITS.householdId.max}
                   value={form.householdId}
                   onChange={(e) => update("householdId", e.target.value.replace(/\D/g, ""))}
                   autoFocus
@@ -176,6 +183,7 @@ export default function SignUp({ onClose, onSignedUp }) {
               <input
                 id="su-name"
                 autoComplete="given-name"
+                maxLength={LIMITS.name.max}
                 value={form.name}
                 onChange={(e) => update("name", e.target.value)}
                 required
@@ -189,6 +197,7 @@ export default function SignUp({ onClose, onSignedUp }) {
                 autoComplete="username"
                 autoCapitalize="none"
                 placeholder="3–30 letters or numbers"
+                maxLength={LIMITS.username.max}
                 value={form.username}
                 onChange={(e) => update("username", e.target.value)}
                 required
@@ -222,8 +231,8 @@ export default function SignUp({ onClose, onSignedUp }) {
 
             <button type="submit" className="login-button" disabled={loading}>
               {loading
-                ? "Creating…"
-                : step === "household" ? "Create household" : "Join household"}
+                ? (step === "household" ? "Creating…" : "Sending…")
+                : step === "household" ? "Create household" : "Ask to join"}
             </button>
           </form>
         )}
@@ -240,7 +249,24 @@ export default function SignUp({ onClose, onSignedUp }) {
               and you're the household <span className="admin-badge">Admin</span>
             </p>
             <button type="button" className="login-button" onClick={() => onSignedUp(newUser)}>
-              Go to my dashboard
+              Set up my house →
+            </button>
+          </div>
+        )}
+
+        {step === "requested" && newUser && (
+          <div className="signup-created">
+            <span className="signup-pending-icon" aria-hidden="true">⏳</span>
+            <p>
+              Your request to join <strong>{newUser.household.name}</strong> has gone to its admin's inbox.
+            </p>
+            <p className="signup-created-note">
+              Once they approve it, log in with household ID <strong>{newUser.household.id}</strong> and
+              user ID <strong>{newUser.username}</strong>. If you try before then, the login page will tell
+              you it's still waiting.
+            </p>
+            <button type="button" className="login-button" onClick={onClose}>
+              Back to log in
             </button>
           </div>
         )}

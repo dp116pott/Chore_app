@@ -41,7 +41,8 @@ function askHidden(question) {
 
   try {
     const found = await pool.query(
-      "SELECT id, name FROM users WHERE household_id = $1 AND lower(username) = lower($2)",
+      // Not removed members: their old user ID may belong to someone else now
+      "SELECT id, name FROM users WHERE household_id = $1 AND lower(username) = lower($2) AND removed_at IS NULL",
       [householdId, username]
     );
     if (found.rows.length === 0) {

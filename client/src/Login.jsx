@@ -1,8 +1,9 @@
 import { useState } from "react";
 import "./Login.css";
 import SignUp from "./SignUp.jsx";
+import { LIMITS } from "./limits.js";
 
-export default function Login({ onLogin }) {
+export default function Login({ onLogin, notice }) {
   const [showSignUp, setShowSignUp] = useState(false);
   const [householdId, setHouseholdId] = useState("");
   const [household, setHousehold] = useState(null); // { id, name } once found
@@ -18,6 +19,7 @@ export default function Login({ onLogin }) {
     try {
       const r = await fetch(`/api/households/${encodeURIComponent(householdId)}`);
       if (r.status === 404) throw new Error("No household with that ID. Check it and try again.");
+      if (r.status === 429) throw new Error((await r.json()).error);
       if (!r.ok) throw new Error("Couldn't reach the server. Is the API running?");
       setHousehold(await r.json());
     } catch (err) {
@@ -48,6 +50,8 @@ export default function Login({ onLogin }) {
         body: JSON.stringify({ householdId: household.id, username, password }),
       });
       if (r.status === 401) throw new Error("Wrong user ID or password.");
+      // Asked to join but not approved yet (or turned down), or too many wrong passwords
+      if (r.status === 403 || r.status === 429) throw new Error((await r.json()).error);
       if (!r.ok) throw new Error("Couldn't reach the server. Is the API running?");
       onLogin(await r.json());
     } catch (err) {
@@ -78,6 +82,7 @@ export default function Login({ onLogin }) {
           {household ? "Enter your user ID and password." : "Enter your household ID to get started."}
         </p>
 
+        {notice && !error && <p className="login-notice" role="status">{notice}</p>}
         {error && <p className="login-error" role="alert">{error}</p>}
 
         <form onSubmit={findHousehold}>
@@ -90,6 +95,7 @@ export default function Login({ onLogin }) {
                 inputMode="numeric"
                 autoComplete="off"
                 placeholder="e.g. 1"
+                maxLength={LIMITS.householdId.max}
                 value={householdId}
                 onChange={(e) => changeHouseholdId(e.target.value)}
                 autoFocus
@@ -123,6 +129,7 @@ export default function Login({ onLogin }) {
                     type="text"
                     autoComplete="username"
                     autoCapitalize="none"
+                    maxLength={LIMITS.username.max}
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     autoFocus

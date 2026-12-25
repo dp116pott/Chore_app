@@ -1,0 +1,246 @@
+/* House setup page (reuses .brand, .btn-primary, .btn-ghost and .card from App.css) */
+
+.setup-page {
+  min-height: 100svh;
+  background: var(--bg-subtle);
+}
+
+.setup-top {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.setup-main {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 16px 20px 64px;
+}
+
+.setup-main h1 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.6px;
+}
+
+.setup-lead {
+  margin: 6px 0 24px;
+  color: var(--text-muted);
+}
+
+/* Progress steps */
+.setup-steps {
+  list-style: none;
+  display: flex;
+  gap: 24px;
+  margin: 8px 0 28px;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.setup-steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.setup-steps span {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--border);
+  font-size: 12px;
+}
+.setup-steps .is-current {
+  color: var(--black);
+}
+.setup-steps .is-current span {
+  background: var(--green);
+  color: var(--white);
+}
+.setup-steps .is-done span {
+  background: var(--green-tint);
+  color: var(--green);
+}
+
+/* Feature tiles */
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.feature {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--white);
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.feature:hover {
+  border-color: var(--border-strong);
+}
+.feature.is-picked {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px var(--green-tint);
+}
+
+.feature-toggle {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 16px;
+  border: none;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.feature-icon {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.feature-label {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.feature-check {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--border-strong);
+  color: transparent;
+}
+.is-picked .feature-check {
+  border-color: var(--green);
+  background: var(--green);
+  color: var(--white);
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: -4px 16px 14px;
+}
+.stepper button {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--white);
+  color: var(--text);
+  cursor: pointer;
+}
+.stepper button:hover {
+  background: var(--bg-subtle);
+}
+.stepper span {
+  min-width: 24px;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Bottom action bar */
+.setup-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 28px;
+  padding: 14px 0;
+  background: linear-gradient(transparent, var(--bg-subtle) 30%);
+}
+.setup-hint {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.setup-next {
+  padding: 0 20px;
+}
+.setup-next:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Step 2: chore list */
+.chore-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.chore-group h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.chore-group ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.chore-group li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+}
+.chore-group li + li {
+  border-top: 1px solid var(--border);
+}
+.chore-group li.is-off .pick span {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.pick {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.pick input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--green);
+}
+
+/* "Add your own" card: the form itself is in App.css (.new-chore) */
+.chore-group .custom-note {
+  margin: -4px 0 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feature {
+    transition: none;
+  }
+}

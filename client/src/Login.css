@@ -359,3 +359,27 @@
     animation: none;
   }
 }
+
+/* Shown after being logged out because the session ran out */
+.login-notice {
+  margin: 0 0 20px;
+  padding: 10px 12px;
+  border: 1px solid #fde68a;
+  border-radius: var(--radius);
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 14px;
+}
+
+/* "Request sent" screen after asking to join a household */
+.signup-pending-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin: 4px auto 12px;
+  border-radius: 50%;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  font-size: 26px;
+}
