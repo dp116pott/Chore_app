@@ -1,5 +1,6 @@
 require("dotenv").config();
 const crypto = require("crypto");
+const path = require("path");
 const express = require("express");
 const { Pool, types } = require("pg");
 const { hashPassword, verifyPassword } = require("./auth");
@@ -14,6 +15,34 @@ const app = express();
 
 // Don't advertise the framework
 app.disable("x-powered-by");
+
+// How many proxies sit in front of the server (none when running locally), so req.ip is the visitor's address.
+// Never `true`: visitors could then fake their address and get around the rate limits.
+app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS ?? 0));
+
+// The site calls the API at /api/..., but the routes below don't have that prefix, so take it off.
+// (In development Vite's proxy has already done this.)
+app.use((req, res, next) => {
+  if (req.url.startsWith("/api/")) req.url = req.url.slice("/api".length);
+  next();
+});
+
+// The built React site. It comes before the API's headers below, whose "default-src 'none'" would leave
+// the page blank, and sends its own instead: only this site's own files may load, plus data: images
+// (the dropdown arrows). Anything that isn't a file in client/dist carries on to the API.
+app.use(
+  express.static(path.join(__dirname, "../client/dist"), {
+    setHeaders: (res) => {
+      res.set({
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "no-referrer",
+        "Content-Security-Policy":
+          "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+      });
+    },
+  })
+);
 
 // Headers for every API response: no MIME sniffing, no framing (clickjacking), no caching of private data,
 // and nothing in these JSON responses may load or run anything
@@ -126,13 +155,20 @@ function tooMany(res, seconds) {
   });
 }
 
-const pool = new Pool({
-  host: "localhost",
-  port: 5432,
-  database: "Chore_app",
-  user: "postgres",
-  password: process.env.DB_PASSWORD,
-});
+// The hosted database when DATABASE_URL is set, otherwise the local one
+const pool = new Pool(
+  process.env.DATABASE_URL
+    ? { connectionString: process.env.DATABASE_URL }
+    : {
+        host: "localhost",
+        port: 5432,
+        database: "Chore_app",
+        user: "postgres",
+        password: process.env.DB_PASSWORD,
+      }
+);
+// A dropped idle connection is replaced by the pool when it's next needed; without this it would crash the server
+pool.on("error", (err) => console.error("Database connection lost:", err.message));
 
 // ---------- Sessions ----------
 // Logging in creates a session that lasts 8 hours from creation (it isn't extended by activity).
@@ -1017,6 +1053,10 @@ app.post("/assignments", async (req, res) => {
   if (!isRealDate(dueDate)) {
     return res.status(400).json({ error: "Pick a due date" });
   }
+  const past = await pool.query("SELECT $1::date < CURRENT_DATE AS past", [dueDate]);
+  if (past.rows[0].past) {
+    return res.status(400).json({ error: "That date is in the past. Pick today or later." });
+  }
   await resetPoints(req.user.householdId); // so it goes to the right person
 
   await inTransaction(res, async (db) => {
@@ -1745,4 +1785,6 @@ app.use((err, req, res, next) => {
 // Anything else: plain JSON 404, not Express's HTML page
 app.use((req, res) => res.status(404).json({ error: "Not found" }));
 
-app.listen(3000, () => console.log("API running on http://localhost:3000"));
+// The host picks the port when deployed
+const PORT = process.env.PORT ?? 3000;
+app.listen(PORT, () => console.log(`API running on http://localhost:${PORT}`));

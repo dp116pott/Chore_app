@@ -3,6 +3,7 @@
 //   node scripts/set-password.js <householdId> <userId>
 // e.g. node scripts/set-password.js 1 dylan
 // You'll be asked to type the password; it isn't shown on screen.
+// Anyone logged in as that user is logged out.
 require("dotenv").config({ path: __dirname + "/../.env", quiet: true });
 const readline = require("readline");
 const { Pool } = require("pg");
@@ -31,13 +32,18 @@ function askHidden(question) {
 }
 
 (async () => {
-  const pool = new Pool({
-    host: "localhost",
-    port: 5432,
-    database: "Chore_app",
-    user: "postgres",
-    password: process.env.DB_PASSWORD,
-  });
+  // The hosted database when DATABASE_URL is set, otherwise the local one
+  const pool = new Pool(
+    process.env.DATABASE_URL
+      ? { connectionString: process.env.DATABASE_URL }
+      : {
+          host: "localhost",
+          port: 5432,
+          database: "Chore_app",
+          user: "postgres",
+          password: process.env.DB_PASSWORD,
+        }
+  );
 
   try {
     const found = await pool.query(
@@ -64,10 +70,22 @@ function askHidden(question) {
       return;
     }
 
-    await pool.query("UPDATE users SET password_hash = $1 WHERE id = $2", [
-      hashPassword(pw),
-      found.rows[0].id,
-    ]);
+    // Change the password and end existing logins together, so neither happens without the other
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("UPDATE users SET password_hash = $1 WHERE id = $2", [
+        hashPassword(pw),
+        found.rows[0].id,
+      ]);
+      await client.query("DELETE FROM sessions WHERE user_id = $1", [found.rows[0].id]);
+      await client.query("COMMIT");
+    } catch (err) {
+      await client.query("ROLLBACK");
+      throw err;
+    } finally {
+      client.release();
+    }
     console.log(`Password set for ${found.rows[0].name}.`);
   } finally {
     await pool.end();
