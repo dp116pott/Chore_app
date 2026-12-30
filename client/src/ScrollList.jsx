@@ -22,12 +22,16 @@ export default function ScrollList({ as: Tag = "ul", className = "", label, chil
     const lastShown = list.children[MAX_VISIBLE_ROWS - 1].getBoundingClientRect();
     const top = list.getBoundingClientRect().top;
     const padBottom = parseFloat(getComputedStyle(list).paddingBottom) || 0;
-    setMaxHeight(Math.ceil(lastShown.bottom - top + list.scrollTop + padBottom));
+    const height = Math.ceil(lastShown.bottom - top + list.scrollTop + padBottom);
+    // At some zoom levels the same list measures a hair differently from one moment to the next (596.99998, then
+    // 597.00008), which rounds to a different height. Ignore changes of 1px so it doesn't flip back and forth.
+    setMaxHeight((old) => (old !== null && Math.abs(old - height) <= 1 ? old : height));
     setAtEnd(list.scrollTop + list.clientHeight >= list.scrollHeight - 2);
   }, []);
 
-  // Re-measure after every render (rows added or removed) and whenever the list changes size
-  useLayoutEffect(measure);
+  // Re-measure when the rows change and whenever the list changes size. Not after every render: saving a new height
+  // renders this again, so measuring then could go round in a loop until React gives up and the page goes blank.
+  useLayoutEffect(measure, [measure, children]);
   useLayoutEffect(() => {
     const observer = new ResizeObserver(measure);
     observer.observe(ref.current);
