@@ -11,6 +11,7 @@ import { datesClash, prettyDate, todayISO } from "./dates.js";
 import ScrollList from "./ScrollList.jsx";
 import NewChoreForm from "./NewChoreForm.jsx";
 import { DeleteChoreDialog, RenameChoreDialog } from "./ChoreDialogs.jsx";
+import { ChangePasswordDialog, ResetCodeDialog } from "./PasswordDialogs.jsx";
 
 const TABS = [
   { key: "home", label: "Home" },
@@ -48,6 +49,8 @@ export default function App({ user, onAccountChange, onLogout }) {
   const [members, setMembers] = useState([]); // admin only: everyone in the household, with roles
   const [removing, setRemoving] = useState(null); // member the admin is about to remove
   const [promoting, setPromoting] = useState(null); // member the admin is about to hand the admin role to
+  const [resetting, setResetting] = useState(null); // member the admin is making a password reset code for
+  const [changingPassword, setChangingPassword] = useState(false); // the change-password form is open
   const [dismissing, setDismissing] = useState(null); // overdue-chore alert the admin is about to dismiss
   const [dropping, setDropping] = useState(null); // assignment being dropped
   const [swapping, setSwapping] = useState(null); // assignment being offered in a swap
@@ -295,6 +298,25 @@ export default function App({ user, onAccountChange, onLogout }) {
     await act(`/api/members/${m.id}/make-admin`, {}, `${m.display_name} is the admin now. You're a regular member.`);
   }
 
+  // Admin makes a one-time code for a member who forgot their password; returns { code, expiresAt } or { error }
+  async function createResetCode() {
+    const r = await apiFetch(`/api/members/${resetting.id}/reset-code`, { method: "POST" });
+    const data = await r.json().catch(() => ({}));
+    return r.ok ? data : { error: data.error ?? "Something went wrong. Try again." };
+  }
+
+  // Change your own password; returns the server's error, if any, for the dialog to show
+  async function changePassword(currentPassword, newPassword) {
+    const r = await apiFetch("/api/me/password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) return data.error ?? "Something went wrong. Try again.";
+    flash("Password changed. Your other devices have been logged out.");
+  }
+
   // Admin closes an overdue chore: worth 0 points, no longer due
   async function confirmDismiss() {
     const n = dismissing;
@@ -450,11 +472,16 @@ export default function App({ user, onAccountChange, onLogout }) {
                 <path d="m9 14 2 2 4-4" />
               </svg>
             </span>
-            House Chores
+            <span className="brand-text">
+              House Chores
+              {/* Needed to log in, and by anyone who wants to join */}
+              <span className="brand-household">Household ID {user.household.id}</span>
+            </span>
           </div>
           <div className="user-menu">
             {user.role === "admin" && <span className="admin-badge">Admin</span>}
             <span className="avatar" aria-hidden="true">{initials(user.name)}</span>
+            <button className="btn-ghost" onClick={() => setChangingPassword(true)}>Change password</button>
             <button className="btn-ghost" onClick={onLogout}>Log out</button>
           </div>
         </div>
@@ -734,6 +761,9 @@ export default function App({ user, onAccountChange, onLogout }) {
                               <button className="btn-ghost btn-small" onClick={() => setPromoting(m)}>
                                 Make admin
                               </button>
+                              <button className="btn-ghost btn-small" onClick={() => setResetting(m)}>
+                                Reset password
+                              </button>
                               <button className="btn-ghost btn-small btn-danger" onClick={() => setRemoving(m)}>
                                 Remove
                               </button>
@@ -944,6 +974,16 @@ export default function App({ user, onAccountChange, onLogout }) {
             </button>
           </div>
         </Dialog>
+      )}
+      {resetting && (
+        <ResetCodeDialog member={resetting} onCreate={createResetCode} onClose={() => setResetting(null)} />
+      )}
+      {changingPassword && (
+        <ChangePasswordDialog
+          username={user.username}
+          onChange={changePassword}
+          onClose={() => setChangingPassword(false)}
+        />
       )}
       {dismissing && (
         <Dialog title="Dismiss this chore?" onClose={() => setDismissing(null)}>

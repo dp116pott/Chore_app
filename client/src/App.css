@@ -43,6 +43,19 @@
   box-shadow: 0 2px 8px rgba(22, 163, 74, 0.3);
 }
 
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.brand-household {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
 .user-menu {
   display: flex;
   align-items: center;
@@ -1224,6 +1237,21 @@
   .greeting h1 {
     font-size: 24px;
   }
+  /* The buttons go under the name when they don't fit beside it */
+  .topbar-inner {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+  .user-menu {
+    margin-left: auto;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 360px) {
+  .user-menu .avatar {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1263,6 +1291,7 @@
 }
 .member-list li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 10px 0;
@@ -1277,12 +1306,13 @@
   flex-direction: column;
   font-size: 14px;
 }
+/* On their own line, as they don't fit beside the name */
 .member-actions {
+  flex: 1 1 100%;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 6px;
-  flex-shrink: 0;
 }
 .member-main .muted {
   font-size: 12px;
@@ -1392,6 +1422,35 @@
 }
 .rename-actions {
   margin-top: 16px;
+}
+
+/* Changing a password, and the admin's reset codes */
+.password-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.password-form .dialog-actions {
+  margin-top: 2px;
+}
+.reset-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 14px;
+  padding: 14px;
+  border: 2px dashed var(--green);
+  border-radius: 12px;
+  background: var(--green-tint);
+}
+.reset-code strong {
+  color: var(--green-hover);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 22px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  user-select: all; /* one click selects the whole code */
 }
 
 /* Repeating chores (House chores card) */

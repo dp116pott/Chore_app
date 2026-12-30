@@ -146,6 +146,8 @@ const loginFailsPerAccount = rateLimiter(15 * MINUTE, 5); // 5 wrong passwords f
 const loginFailsPerIp = rateLimiter(15 * MINUTE, 20); // 20 wrong passwords from one address, then wait
 const householdLookups = rateLimiter(MINUTE, 30); // looking up household IDs one after another
 const signUps = rateLimiter(15 * MINUTE, 10); // new households and join requests from one address
+const passwordChangeFails = rateLimiter(15 * MINUTE, 5); // 5 wrong current passwords from one user, then wait
+const resetFailsPerAccount = rateLimiter(15 * MINUTE, 5); // 5 wrong reset codes for one user ID, then wait
 
 function tooMany(res, seconds) {
   const minutes = Math.max(1, Math.ceil(seconds / 60));
@@ -223,6 +225,7 @@ const PUBLIC_ROUTES = [
   ["POST", /^\/signup$/],
   ["POST", /^\/login$/],
   ["POST", /^\/logout$/],
+  ["POST", /^\/reset-password$/],
 ];
 
 // Everything else needs a live session; the logged-in user is put on req.user
@@ -582,6 +585,13 @@ const asHouseholdId = (v) => {
   return Number.isInteger(n) && n > 0 && n <= 2147483647 ? n : null;
 };
 
+// Checks a password someone is choosing; returns an error message, or null if it's fine
+function newPasswordProblem(password) {
+  if (!isText(password) || password.length < LIMITS.password.min) return "Password must be at least 8 characters";
+  if (password.length > LIMITS.password.max) return PASSWORD_REJECTED;
+  return null;
+}
+
 // Checks sign-up fields; returns an error message, or null if they're fine
 function signupProblem({ name, username, password }) {
   const n = isText(name) ? name.trim() : "";
@@ -589,9 +599,7 @@ function signupProblem({ name, username, password }) {
   if (n.length > LIMITS.name.max) return `Name must be ${LIMITS.name.max} characters or fewer`;
   if (!isText(username) || !/^[a-z0-9._-]{3,30}$/i.test(username.trim()))
     return "User ID must be 3–30 letters, numbers, dots, dashes or underscores";
-  if (!isText(password) || password.length < LIMITS.password.min) return "Password must be at least 8 characters";
-  if (password.length > LIMITS.password.max) return PASSWORD_REJECTED;
-  return null;
+  return newPasswordProblem(password);
 }
 
 // Create a household; the person creating it becomes its admin
@@ -763,6 +771,104 @@ app.post("/login", async (req, res) => {
     role: row.role,
     household: { id: row.household_id, name: row.household_name, setupDone: row.setup_done },
     expiresAt,
+  });
+});
+
+// ---------- Changing and resetting passwords ----------
+
+// A household anyone can try out. Its passwords can't be changed, or one visitor could lock out the rest.
+const DEMO_HOUSEHOLD_ID = asHouseholdId((process.env.DEMO_HOUSEHOLD_ID ?? "").trim()); // null if there isn't one
+const isDemo = (householdId) => DEMO_HOUSEHOLD_ID !== null && householdId === DEMO_HOUSEHOLD_ID;
+const DEMO_REFUSED = "Passwords can't be changed in the demo household.";
+
+// Reset codes: 12 letters and digits, leaving out ones that are hard to tell apart (0/O, 1/I/L)
+const CODE_CHARS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+const CODE_LENGTH = 12;
+const CODE_MS = 60 * MINUTE;
+const RESET_REFUSED = "That code isn't right or has expired. Ask your household's admin for a new one.";
+
+function newResetCode() {
+  return Array.from({ length: CODE_LENGTH }, () => CODE_CHARS[crypto.randomInt(CODE_CHARS.length)]).join("");
+}
+// The database keeps only this hash of a code. Capitals, spaces and dashes don't matter.
+const hashResetCode = (code) => hashToken(code.replace(/[\s-]/g, "").toUpperCase());
+
+// Change your own password. Your other logins end; this one carries on.
+app.post("/me/password", async (req, res) => {
+  const { id: userId, householdId } = req.user;
+  if (isDemo(householdId)) return res.status(403).json({ error: DEMO_REFUSED });
+  const { currentPassword, newPassword } = req.body ?? {};
+  if (!isText(currentPassword) || !currentPassword) return res.status(400).json({ error: "Enter your current password" });
+  const problem = newPasswordProblem(newPassword);
+  if (problem) return res.status(400).json({ error: problem });
+
+  const found = await pool.query("SELECT password_hash FROM users WHERE id = $1", [userId]);
+  const oldHash = found.rows[0].password_hash;
+  // Nothing is awaited from this check to the count below, so guesses sent all at once can't get past the limit
+  const wait = passwordChangeFails.retryAfter(userId);
+  if (wait) return tooMany(res, wait);
+  // 403, not 401: the app takes 401 to mean the session is over, and would log them out
+  const wrong = "Your current password isn't right";
+  if (currentPassword.length > LOGIN_PASSWORD_MAX || !verifyPassword(currentPassword, oldHash)) {
+    passwordChangeFails.hit(userId);
+    return res.status(403).json({ error: wrong });
+  }
+  passwordChangeFails.reset(userId);
+
+  await inTransaction(res, async (db) => {
+    // Only if it's still the password checked above (it may have just been reset)
+    const changed = await db.query("UPDATE users SET password_hash = $1 WHERE id = $2 AND password_hash = $3", [
+      hashPassword(newPassword),
+      userId,
+      oldHash,
+    ]);
+    if (!changed.rowCount) return fail(403, wrong);
+    await db.query("DELETE FROM password_resets WHERE user_id = $1", [userId]);
+    await db.query("DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2", [userId, hashToken(sessionToken(req))]);
+    return { body: { ok: true } };
+  });
+});
+
+// Set a new password with a code from the household's admin (see reset-code). Doesn't log them in.
+app.post("/reset-password", async (req, res) => {
+  const { username, code, newPassword } = req.body ?? {};
+  const householdId = asHouseholdId(req.body?.householdId);
+  if (householdId && isDemo(householdId)) return res.status(403).json({ error: DEMO_REFUSED });
+  const problem = newPasswordProblem(newPassword);
+  if (problem) return res.status(400).json({ error: problem });
+  if (!householdId || !isText(username) || !username.trim() || !isText(code) || !code.trim()) {
+    return res.status(400).json({ error: "Household ID, user ID and reset code are required" });
+  }
+  // Too many wrong codes for this user ID, or wrong codes and passwords from this address: make them wait
+  const accountKey = `${householdId}:${username.trim().toLowerCase()}`;
+  const wait = Math.max(resetFailsPerAccount.retryAfter(accountKey), loginFailsPerIp.retryAfter(req.ip));
+  if (wait) return tooMany(res, wait);
+
+  await inTransaction(res, async (db) => {
+    // Lock the person first, the same order as the other routes that change their code
+    const found = await db.query(
+      `SELECT id FROM users
+       WHERE household_id = $1 AND lower(username) = lower($2) AND removed_at IS NULL FOR UPDATE`,
+      [householdId, username.trim()]
+    );
+    // Deleting the code is what uses it up, so of two requests sent at once only one gets it.
+    // Still runs if there's no such user, so an unknown user ID is answered the same way as a wrong code.
+    const used = await db.query(
+      "DELETE FROM password_resets WHERE user_id = $1 AND code_hash = $2 AND expires_at > now() RETURNING user_id",
+      [found.rows[0]?.id ?? null, hashResetCode(code)]
+    );
+    if (!used.rows.length) {
+      resetFailsPerAccount.hit(accountKey);
+      loginFailsPerIp.hit(req.ip);
+      return fail(400, RESET_REFUSED);
+    }
+    const userId = used.rows[0].user_id;
+    await db.query("UPDATE users SET password_hash = $1 WHERE id = $2", [hashPassword(newPassword), userId]);
+    await db.query("DELETE FROM sessions WHERE user_id = $1", [userId]);
+    // They can log in right away, even if they were locked out for guessing
+    loginFailsPerAccount.reset(accountKey);
+    resetFailsPerAccount.reset(accountKey);
+    return { body: { ok: true } };
   });
 });
 
@@ -1635,8 +1741,47 @@ app.post("/members/:id/make-admin", async (req, res) => {
 
     await db.query("UPDATE users SET role = 'member' WHERE id = $1", [me.id]);
     await db.query("UPDATE users SET role = 'admin' WHERE id = $1", [member.id]);
+    // Cancel every reset code the old admin made, and any for the new admin, so the old one can't use them
+    await db.query("DELETE FROM password_resets WHERE created_by = $1 OR user_id = $2", [me.id, member.id]);
     await db.query("INSERT INTO notifications (user_id, kind, actor_id) VALUES ($1, 'made_admin', $2)", [member.id, me.id]);
     return { body: { ok: true, id: member.id, name: member.name } };
+  });
+});
+
+// Admin makes a one-time code for a member who has forgotten their password, to give them privately.
+// It's only ever shown in this answer. Making another one replaces it.
+app.post("/members/:id/reset-code", async (req, res) => {
+  const notAdmin = "Only the household admin can reset passwords";
+  if (req.user.role !== "admin") return res.status(403).json({ error: notAdmin });
+  if (isDemo(req.user.householdId)) return res.status(403).json({ error: DEMO_REFUSED });
+  const memberId = asId(Number(req.params.id));
+  if (memberId === req.user.id) return res.status(409).json({ error: "Use Change password for your own account" });
+
+  await inTransaction(res, async (db) => {
+    // Lock both people (in id order) and check again, in case either has just changed
+    const found = await db.query(
+      `SELECT id, name, role FROM users
+       WHERE id = ANY($1::int[]) AND household_id = $2 AND removed_at IS NULL
+       ORDER BY id FOR UPDATE`,
+      [[req.user.id, memberId], req.user.householdId]
+    );
+    const me = found.rows.find((u) => u.id === req.user.id);
+    const member = found.rows.find((u) => u.id === memberId);
+    if (me?.role !== "admin") return fail(403, notAdmin);
+    if (!member) return fail(404, "That person isn't in your household");
+
+    const code = newResetCode();
+    const saved = await db.query(
+      `INSERT INTO password_resets (user_id, code_hash, created_by, expires_at)
+       VALUES ($1, $2, $3, now() + make_interval(secs => $4))
+       ON CONFLICT (user_id) DO UPDATE
+       SET code_hash = EXCLUDED.code_hash, created_by = EXCLUDED.created_by,
+           created_at = now(), expires_at = EXCLUDED.expires_at
+       RETURNING expires_at`,
+      [member.id, hashResetCode(code), me.id, CODE_MS / 1000]
+    );
+    // Shown as XXXX-XXXX-XXXX
+    return { status: 201, body: { code: code.match(/.{4}/g).join("-"), expiresAt: saved.rows[0].expires_at } };
   });
 });
 

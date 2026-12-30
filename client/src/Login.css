@@ -371,6 +371,25 @@
   font-size: 14px;
 }
 
+/* Shown after setting a new password with a reset code */
+.login-notice.is-success {
+  border-color: #bbf7d0;
+  background: var(--green-tint);
+  color: var(--green-hover);
+}
+
+/* "Forgot your password?" and the form it opens */
+.login-forgot {
+  margin: 14px 0 4px;
+  font-size: 14px;
+  text-align: center;
+}
+.login-help {
+  margin: 0 0 16px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
 /* "Request sent" screen after asking to join a household */
 .signup-pending-icon {
   display: grid;

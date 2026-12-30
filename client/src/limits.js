@@ -10,6 +10,14 @@ export const LIMITS = {
 
 export const PASSWORD_REJECTED = "Password not valid. Password not accepted.";
 
+// Checks a new password and its confirmation; returns an error message, or "" if they're fine
+export function newPasswordProblem({ password, confirm }) {
+  if (password.length < LIMITS.password.min) return `Password must be at least ${LIMITS.password.min} characters.`;
+  if (password.length > LIMITS.password.max) return PASSWORD_REJECTED;
+  if (password !== confirm) return "Passwords don't match.";
+  return "";
+}
+
 // Checks the sign-up form; returns an error message, or "" if it's fine
 export function signUpProblem({ name, username, password, confirm }) {
   const n = name.trim();
@@ -18,8 +26,5 @@ export function signUpProblem({ name, username, password, confirm }) {
   if (!/^[a-z0-9._-]{3,30}$/i.test(username.trim())) {
     return "User ID must be 3–30 letters, numbers, dots, dashes or underscores.";
   }
-  if (password.length < LIMITS.password.min) return `Password must be at least ${LIMITS.password.min} characters.`;
-  if (password.length > LIMITS.password.max) return PASSWORD_REJECTED;
-  if (password !== confirm) return "Passwords don't match.";
-  return "";
+  return newPasswordProblem({ password, confirm });
 }

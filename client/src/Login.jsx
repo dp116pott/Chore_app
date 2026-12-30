@@ -1,6 +1,7 @@
 import { useState } from "react";
 import "./Login.css";
 import SignUp from "./SignUp.jsx";
+import ForgotPassword from "./ForgotPassword.jsx";
 import { LIMITS } from "./limits.js";
 
 export default function Login({ onLogin, notice }) {
@@ -9,6 +10,8 @@ export default function Login({ onLogin, notice }) {
   const [household, setHousehold] = useState(null); // { id, name } once found
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [forgot, setForgot] = useState(false); // resetting a forgotten password instead of logging in
+  const [resetDone, setResetDone] = useState(false); // they've just set a new password with a code
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -36,7 +39,23 @@ export default function Login({ onLogin, notice }) {
     setHousehold(null);
     setUsername("");
     setPassword("");
+    setForgot(false);
+    setResetDone(false);
     setError("");
+  }
+
+  function openForgot() {
+    setPassword("");
+    setError("");
+    setResetDone(false);
+    setForgot(true);
+  }
+
+  // Back to the login form, with the user ID they reset filled in
+  function finishReset(resetUsername) {
+    setUsername(resetUsername);
+    setForgot(false);
+    setResetDone(true);
   }
 
   async function logIn(e) {
@@ -77,12 +96,17 @@ export default function Login({ onLogin, notice }) {
       </div>
 
       <main className="login-card">
-        <h1>Log in</h1>
+        <h1>{forgot ? "Reset your password" : "Log in"}</h1>
         <p className="login-subtitle">
-          {household ? "Enter your user ID and password." : "Enter your household ID to get started."}
+          {forgot
+            ? "You'll need a code from your household's admin."
+            : household ? "Enter your user ID and password." : "Enter your household ID to get started."}
         </p>
 
-        {notice && !error && <p className="login-notice" role="status">{notice}</p>}
+        {notice && !error && !forgot && !resetDone && <p className="login-notice" role="status">{notice}</p>}
+        {resetDone && !error && (
+          <p className="login-notice is-success" role="status">Password changed. Log in with your new password.</p>
+        )}
         {error && <p className="login-error" role="alert">{error}</p>}
 
         <form onSubmit={findHousehold}>
@@ -117,7 +141,15 @@ export default function Login({ onLogin, notice }) {
         {/* Hidden sub-bar: slides open once the household is found */}
         <div className={`login-subbar ${household ? "is-open" : ""}`} aria-hidden={!household}>
           <div className="login-subbar-inner">
-            {household && (
+            {household && forgot && (
+              <ForgotPassword
+                household={household}
+                startingUsername={username}
+                onDone={finishReset}
+                onBack={() => setForgot(false)}
+              />
+            )}
+            {household && !forgot && (
               <form onSubmit={logIn}>
                 <p className="login-household-found">
                   <span className="login-dot" aria-hidden="true" /> {household.name}
@@ -154,6 +186,9 @@ export default function Login({ onLogin, notice }) {
                 >
                   {loading ? "Logging in…" : "Log in"}
                 </button>
+                <p className="login-forgot">
+                  <button type="button" className="link-button" onClick={openForgot}>Forgot your password?</button>
+                </p>
               </form>
             )}
           </div>

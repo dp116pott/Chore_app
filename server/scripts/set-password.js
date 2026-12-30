@@ -3,7 +3,7 @@
 //   node scripts/set-password.js <householdId> <userId>
 // e.g. node scripts/set-password.js 1 dylan
 // You'll be asked to type the password; it isn't shown on screen.
-// Anyone logged in as that user is logged out.
+// Anyone logged in as that user is logged out, and any reset code they have stops working.
 require("dotenv").config({ path: __dirname + "/../.env", quiet: true });
 const readline = require("readline");
 const { Pool } = require("pg");
@@ -70,7 +70,7 @@ function askHidden(question) {
       return;
     }
 
-    // Change the password and end existing logins together, so neither happens without the other
+    // Change the password, end existing logins and cancel any reset code together, so none happens without the others
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
@@ -78,6 +78,7 @@ function askHidden(question) {
         hashPassword(pw),
         found.rows[0].id,
       ]);
+      await client.query("DELETE FROM password_resets WHERE user_id = $1", [found.rows[0].id]);
       await client.query("DELETE FROM sessions WHERE user_id = $1", [found.rows[0].id]);
       await client.query("COMMIT");
     } catch (err) {
